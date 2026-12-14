@@ -1,0 +1,1020 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Fahrenheit 451 Review Game</title>
+    <meta name="claude:search" content="A two-team classroom review game for Fahrenheit 451. Teams answer multiple-choice questions on plot, characterization, literary devices, archetypes, inferences, comprehension and vocabulary, and a correct answer earns a turn flipping two cards on a 36-card memory-matching board. Dark ember-red look with animated flames, glowing embers and a fire salamander behind the title. Like a trivia quiz crossed with Concentration.">
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500;600;700&family=Nunito:wght@400;600;700;800&display=swap" rel="stylesheet">
+    <script src="https://unpkg.com/react@18/umd/react.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js" crossorigin></script>
+    <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+    <style>
+      :root {
+        --t1: #ffb627;      /* Team 1: blazing amber */
+        --t2: #3ddcff;      /* Team 2: cool "Faber's water" cyan */
+        --flame1: #ffd23f;
+        --flame2: #ff7a18;
+        --flame3: #ff2e4c;
+        --panel: rgba(28, 10, 14, 0.78);
+      }
+      * { box-sizing: border-box; }
+      html, body { margin: 0; padding: 0; }
+      body {
+        font-family: 'Nunito', system-ui, sans-serif;
+        color: #fff4e6;
+        min-height: 100vh;
+        overflow-x: hidden;
+        background:
+          radial-gradient(ellipse 90% 55% at 50% 115%, rgba(255,110,20,0.55), transparent 70%),
+          radial-gradient(ellipse 60% 40% at 15% 0%, rgba(200,20,60,0.35), transparent 70%),
+          radial-gradient(ellipse 60% 40% at 85% 0%, rgba(255,140,0,0.25), transparent 70%),
+          linear-gradient(180deg, #1a0609 0%, #2a0a0c 45%, #3d0f08 100%);
+        background-attachment: fixed;
+      }
+      .font-display { font-family: 'Oswald', 'Impact', sans-serif; letter-spacing: 0.04em; }
+
+      /* ---------- Floating embers ---------- */
+      .embers { position: fixed; inset: 0; pointer-events: none; z-index: 0; overflow: hidden; }
+      .ember {
+        position: absolute; bottom: -20px; border-radius: 50%;
+        background: radial-gradient(circle, #fff3b0 0%, #ffb627 35%, #ff5a1f 70%, transparent 100%);
+        box-shadow: 0 0 10px 3px rgba(255,140,40,0.7);
+        animation: rise linear infinite;
+        opacity: 0;
+      }
+      @keyframes rise {
+        0%   { transform: translate(0, 0) scale(1); opacity: 0; }
+        10%  { opacity: 1; }
+        70%  { opacity: 0.8; }
+        100% { transform: translate(var(--drift), -110vh) scale(0.3); opacity: 0; }
+      }
+      .heat-glow {
+        position: fixed; left: 0; right: 0; bottom: 0; height: 35vh; pointer-events: none; z-index: 0;
+        background: radial-gradient(ellipse 70% 100% at 50% 100%, rgba(255,90,20,0.35), transparent 70%);
+        animation: flicker 3.2s ease-in-out infinite;
+      }
+      @keyframes flicker { 0%,100% { opacity: .75 } 30% { opacity: 1 } 55% { opacity: .6 } 80% { opacity: .95 } }
+
+      /* ---------- Text & panels ---------- */
+      .flame-text {
+        background: linear-gradient(180deg, #fff6c2 0%, var(--flame1) 30%, var(--flame2) 65%, var(--flame3) 100%);
+        -webkit-background-clip: text; background-clip: text; color: transparent;
+        filter: drop-shadow(0 0 14px rgba(255,120,30,0.55));
+      }
+      .panel {
+        position: relative;
+        background: var(--panel);
+        backdrop-filter: blur(10px);
+        border-radius: 22px;
+        box-shadow: 0 25px 60px rgba(0,0,0,0.55), 0 0 40px rgba(255,90,20,0.18), inset 0 1px 0 rgba(255,255,255,0.08);
+      }
+      .panel::before {  /* glowing gradient border */
+        content: ""; position: absolute; inset: 0; border-radius: inherit; padding: 2px;
+        background: linear-gradient(135deg, var(--flame1), var(--flame2), var(--flame3), var(--flame2));
+        -webkit-mask: linear-gradient(#000 0 0) content-box, linear-gradient(#000 0 0);
+        -webkit-mask-composite: xor; mask-composite: exclude;
+        pointer-events: none;
+      }
+      .pop-in { animation: popIn .5s cubic-bezier(.2,.9,.3,1.2) both; }
+      @keyframes popIn {
+        from { opacity: 0; transform: perspective(900px) rotateX(18deg) translateY(30px) scale(.95); }
+        to   { opacity: 1; transform: perspective(900px) rotateX(0) translateY(0) scale(1); }
+      }
+
+      /* ---------- Buttons ---------- */
+      .btn-fire {
+        font-family: 'Oswald', sans-serif; letter-spacing: .08em; text-transform: uppercase;
+        background: linear-gradient(180deg, #ffcf3f 0%, #ff7a18 50%, #e0301e 100%);
+        color: #2a0700; font-weight: 700; border: none; border-radius: 999px;
+        box-shadow: 0 6px 0 #8a1a0a, 0 12px 24px rgba(255,80,20,0.45), inset 0 2px 0 rgba(255,255,255,0.5);
+        transition: transform .12s ease, box-shadow .12s ease, filter .2s;
+        cursor: pointer;
+      }
+      .btn-fire:hover { filter: brightness(1.08); transform: translateY(-2px); box-shadow: 0 8px 0 #8a1a0a, 0 16px 30px rgba(255,80,20,0.6), inset 0 2px 0 rgba(255,255,255,0.5); }
+      .btn-fire:active { transform: translateY(4px); box-shadow: 0 2px 0 #8a1a0a, 0 6px 12px rgba(255,80,20,0.4), inset 0 2px 0 rgba(255,255,255,0.5); }
+      .btn-ghost {
+        background: rgba(255,255,255,0.06); border: 1.5px solid rgba(255,180,90,0.55); color: #ffd9a8;
+        border-radius: 999px; font-weight: 700; transition: all .15s; cursor: pointer;
+      }
+      .btn-ghost:hover { background: rgba(255,160,60,0.18); color: #fff; }
+      .btn-fire:focus-visible, .btn-ghost:focus-visible, .answer:focus-visible, .card-scene:focus-visible {
+        outline: 3px solid #fff; outline-offset: 3px;
+      }
+
+      /* ---------- Answer choices ---------- */
+      .answer {
+        display: flex; align-items: center; gap: 14px; width: 100%; text-align: left;
+        padding: 14px 16px; border-radius: 14px; cursor: pointer;
+        background: linear-gradient(180deg, rgba(255,255,255,0.09), rgba(255,255,255,0.03));
+        border: 1.5px solid rgba(255,170,90,0.28);
+        color: #fff4e6; font-weight: 600;
+        box-shadow: 0 4px 0 rgba(0,0,0,0.35);
+        transition: transform .15s ease, border-color .15s, box-shadow .15s, background .15s;
+      }
+      .answer:hover {
+        transform: translateY(-3px);
+        border-color: var(--flame1);
+        background: linear-gradient(180deg, rgba(255,150,40,0.25), rgba(255,80,30,0.12));
+        box-shadow: 0 7px 0 rgba(0,0,0,0.35), 0 0 24px rgba(255,140,40,0.35);
+      }
+      .answer .letter {
+        flex: none; width: 38px; height: 38px; border-radius: 10px; display: grid; place-items: center;
+        font-family: 'Oswald', sans-serif; font-size: 1.15rem; color: #2a0700;
+        background: linear-gradient(180deg, #ffe08a, #ff8a2a);
+        box-shadow: inset 0 -3px 0 rgba(0,0,0,0.2);
+      }
+
+      /* ---------- 3D memory cards ---------- */
+      .board-stage { perspective: 1400px; }
+      .board {
+        transform: rotateX(7deg);
+        transform-style: preserve-3d;
+        display: grid; grid-template-columns: repeat(6, 1fr);
+        gap: clamp(6px, 1.3vw, 14px);
+        padding: clamp(10px, 2vw, 22px);
+        border-radius: 24px;
+        background:
+          linear-gradient(180deg, rgba(60,14,10,0.85), rgba(30,6,8,0.9));
+        box-shadow: 0 40px 70px rgba(0,0,0,0.6), 0 0 60px rgba(255,90,20,0.22), inset 0 0 0 2px rgba(255,140,50,0.35);
+      }
+      .card-scene {
+        perspective: 800px; aspect-ratio: 1 / 1; cursor: pointer; border: none; padding: 0; background: none;
+        border-radius: 14px;
+      }
+      .card-scene:disabled { cursor: default; }
+      .card-inner {
+        position: relative; width: 100%; height: 100%;
+        transform-style: preserve-3d;
+        transition: transform .65s cubic-bezier(.3,1.4,.5,1);
+      }
+      .card-scene:not(:disabled):hover .card-inner { transform: translateZ(24px) rotateX(10deg) rotateY(-10deg); }
+      .card-scene.revealed .card-inner { transform: rotateY(180deg); }
+      .card-face {
+        position: absolute; inset: 0; border-radius: 14px;
+        backface-visibility: hidden; -webkit-backface-visibility: hidden;
+        display: grid; place-items: center; overflow: hidden;
+      }
+      .card-front {
+        background:
+          radial-gradient(circle at 30% 20%, rgba(255,255,255,0.35), transparent 40%),
+          linear-gradient(150deg, #ffb13b 0%, #ff5e1a 40%, #d91f2c 80%, #8f0f1c 100%);
+        box-shadow: 0 7px 0 #5e0b10, 0 12px 18px rgba(0,0,0,0.5), inset 0 0 0 2px rgba(255,230,160,0.45);
+      }
+      .card-front::after { /* sheen sweep */
+        content: ""; position: absolute; top: -50%; left: -60%; width: 40%; height: 200%;
+        background: linear-gradient(90deg, transparent, rgba(255,255,255,0.35), transparent);
+        transform: rotate(20deg); transition: left .6s ease;
+      }
+      .card-scene:not(:disabled):hover .card-front::after { left: 130%; }
+      .card-front .num {
+        font-family: 'Oswald', sans-serif; font-weight: 700; color: #fff8e6;
+        font-size: clamp(1rem, 2.6vw, 2rem);
+        text-shadow: 0 2px 0 rgba(120,10,10,0.8), 0 0 12px rgba(255,220,120,0.6);
+        position: relative; z-index: 1;
+      }
+      .card-front .watermark { position: absolute; font-size: clamp(1.8rem, 5vw, 3.6rem); opacity: .16; }
+      .card-back {
+        transform: rotateY(180deg);
+        background: radial-gradient(circle at 50% 35%, #fffdf3 0%, #ffeec8 60%, #f7cf8d 100%);
+        box-shadow: 0 7px 0 #a8692b, 0 12px 18px rgba(0,0,0,0.5), inset 0 0 0 3px rgba(190,110,40,0.35);
+        font-size: clamp(1.5rem, 4.6vw, 3.3rem);
+      }
+      .card-back .icon { filter: drop-shadow(0 4px 3px rgba(0,0,0,0.3)); }
+      .card-scene.matched .card-back { animation: matchGlow 1s ease-out; }
+      .card-scene.matched.owner-1 .card-back { box-shadow: 0 7px 0 #a8692b, 0 0 0 4px var(--t1), 0 0 22px var(--t1); }
+      .card-scene.matched.owner-2 .card-back { box-shadow: 0 7px 0 #a8692b, 0 0 0 4px var(--t2), 0 0 22px var(--t2); }
+      .owner-badge {
+        position: absolute; top: 5px; right: 5px; font-family: 'Oswald', sans-serif; font-size: clamp(.55rem, 1.1vw, .8rem);
+        padding: 1px 7px; border-radius: 999px; color: #1a0500; font-weight: 700;
+      }
+      @keyframes matchGlow { 0% { filter: brightness(1.8); } 100% { filter: brightness(1); } }
+      .shake .card-inner { animation: shake .5s ease; }
+      @keyframes shake {
+        0%,100% { transform: rotateY(180deg) translateX(0); }
+        20% { transform: rotateY(180deg) translateX(-7px); } 40% { transform: rotateY(180deg) translateX(7px); }
+        60% { transform: rotateY(180deg) translateX(-5px); } 80% { transform: rotateY(180deg) translateX(5px); }
+      }
+
+      /* ---------- Team pods ---------- */
+      .team-pod {
+        display: flex; align-items: center; gap: 10px; padding: 6px 14px 6px 8px; border-radius: 999px;
+        background: rgba(255,255,255,0.06); border: 2px solid rgba(255,255,255,0.12);
+        transition: all .3s;
+      }
+      .team-pod .dot { width: 14px; height: 14px; border-radius: 50%; }
+      .team-pod.active-1 { border-color: var(--t1); background: rgba(255,182,39,0.18); box-shadow: 0 0 22px rgba(255,182,39,0.55); transform: scale(1.06); }
+      .team-pod.active-2 { border-color: var(--t2); background: rgba(61,220,255,0.15); box-shadow: 0 0 22px rgba(61,220,255,0.5); transform: scale(1.06); }
+      .progress-track { height: 8px; border-radius: 99px; background: rgba(255,255,255,0.1); overflow: hidden; }
+      .progress-fill { height: 100%; border-radius: 99px; background: linear-gradient(90deg, var(--flame1), var(--flame2), var(--flame3)); transition: width .6s ease; box-shadow: 0 0 12px rgba(255,120,30,0.8); }
+
+      .toast { animation: toastIn .3s ease both; }
+      @keyframes toastIn { from { opacity: 0; transform: translateY(10px) scale(.95); } to { opacity: 1; transform: none; } }
+      .float-slow { animation: floaty 4s ease-in-out infinite; display: inline-block; }
+      @keyframes floaty { 0%,100% { transform: translateY(0) rotate(-4deg); } 50% { transform: translateY(-10px) rotate(4deg); } }
+      kbd { font-family: 'Oswald', sans-serif; background: rgba(255,255,255,0.12); border: 1px solid rgba(255,255,255,0.25); border-radius: 6px; padding: 0 6px; font-size: .8em; }
+
+
+      /* ---------- Flames along the bottom ---------- */
+      .flames { position: fixed; left: 0; right: 0; bottom: 0; height: 34vh; pointer-events: none; z-index: 1; overflow: hidden; }
+      .flame-bed {
+        position: absolute; left: -5%; right: -5%; bottom: -3vh; height: 9vh; border-radius: 50% 50% 0 0;
+        background: radial-gradient(ellipse 60% 100% at 50% 100%, #fff1a8 0%, #ffb627 35%, #ff5a1f 65%, transparent 100%);
+        filter: blur(8px); opacity: .9;
+        animation: flicker 2.4s ease-in-out infinite;
+      }
+      .tongue {
+        position: absolute; bottom: 0; transform-origin: 50% 100%;
+        animation: lick var(--d) ease-in-out infinite alternate; animation-delay: var(--dl);
+        mix-blend-mode: screen; filter: blur(1.5px);
+      }
+      .tongue i {
+        display: block; width: 100%; height: 100%;
+        border-radius: 50% 0 50% 50%;
+        transform: rotate(-45deg);
+        background: var(--g);
+      }
+      .tongue.back  { --g: linear-gradient(45deg, rgba(255,90,20,.95) 0%, rgba(230,30,40,.85) 45%, rgba(150,10,30,.35) 80%, transparent 100%); }
+      .tongue.mid   { --g: linear-gradient(45deg, rgba(255,200,60,.95) 0%, rgba(255,120,24,.9) 45%, rgba(255,60,30,.4) 80%, transparent 100%); }
+      .tongue.front { --g: linear-gradient(45deg, rgba(255,255,220,1) 0%, rgba(255,226,110,.95) 40%, rgba(255,150,40,.5) 80%, transparent 100%); }
+      @keyframes lick {
+        0%   { transform: translateX(0)    scaleY(var(--s1)) scaleX(1)    skewX(-5deg); }
+        35%  { transform: translateX(4px)  scaleY(var(--s2)) scaleX(.85)  skewX(6deg); }
+        70%  { transform: translateX(-3px) scaleY(calc(var(--s1) * 1.15)) scaleX(1.05) skewX(-3deg); }
+        100% { transform: translateX(2px)  scaleY(var(--s2)) scaleX(.9)   skewX(4deg); }
+      }
+
+      /* ---------- Salamander under the title ---------- */
+      .sala-track { position: relative; height: 44px; margin-top: 2px; width: 100%; }
+      .sala-walker { position: absolute; top: 0; left: 0; width: 104px; height: 44px; animation: salaWalk 16s linear infinite; }
+      .sala-facing { width: 100%; height: 100%; animation: salaFace 16s steps(1) infinite; }
+      .sala-body { width: 100%; height: 100%; animation: wiggle .5s ease-in-out infinite alternate; transform-origin: 50% 50%; overflow: visible; filter: drop-shadow(0 0 6px rgba(255,140,40,.7)); }
+      @keyframes salaWalk { 0% { left: 0; } 48% { left: calc(100% - 104px); } 52% { left: calc(100% - 104px); } 100% { left: 0; } }
+      @keyframes salaFace { 0% { transform: scaleX(1); } 50% { transform: scaleX(-1); } }
+      @keyframes wiggle { from { transform: rotate(-3deg); } to { transform: rotate(3deg); } }
+      .leg { transform-box: view-box; animation: legSwing .5s ease-in-out infinite alternate; }
+      .leg.b { animation-direction: alternate-reverse; }
+      @keyframes legSwing { from { transform: rotate(-28deg); } to { transform: rotate(28deg); } }
+      .sala-tail-flame { animation: tailFlick .35s ease-in-out infinite alternate; transform-box: fill-box; transform-origin: 100% 50%; }
+      @keyframes tailFlick { from { transform: scale(.8, .7); } to { transform: scale(1.15, 1.2); } }
+
+
+      /* ---------- Salamander behind the title ---------- */
+      .title-wrap { position: relative; padding: 24px 10px; }
+      .title-wrap h1 { z-index: 1; filter: drop-shadow(0 2px 0 #1a0303) drop-shadow(0 0 6px rgba(0,0,0,.9)) drop-shadow(0 0 14px rgba(255,120,30,.5)); }
+      .sala-static {
+        position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+        width: 108%; height: auto; max-height: 104px; z-index: 0; pointer-events: none; opacity: .62;
+      }
+
+      @media (prefers-reduced-motion: reduce) {
+        .ember, .heat-glow, .float-slow, .tongue, .flame-bed, .sala-walker, .sala-facing, .sala-body, .leg, .sala-tail-flame { animation: none !important; }
+        .card-inner { transition-duration: .01s; }
+      }
+    </style>
+</head>
+<body>
+    <div id="root"></div>
+
+    <script type="text/babel">
+        const { useState, useEffect, useRef, useMemo } = React;
+
+        // --- 1. GAME ASSETS & DATA ---
+        const ICONS = [
+          "🔥", "⛑️", "📚", "🦎", "🚒", "🔫", 
+          "🏚️", "🐕‍🦺", "💥", "🌊", "👧🏻", "👨‍🏫", 
+          "🏛️", "💡", "🛏️", "💊", "🏢", "💻"
+        ];
+
+        const QUESTION_BANK = [
+          // --- VOCABULARY (25) ---
+          { q: "Which term refers to the emotional or cultural associations a word carries beyond its literal meaning?", a: ["Connotation", "Denotation", "Diction", "Jargon"], c: "Vocabulary" },
+          { q: "What is the strict, literal dictionary definition of a word?", a: ["Denotation", "Connotation", "Mood", "Tone"], c: "Vocabulary" },
+          { q: "An author's specific choice of words to create an effect is called:", a: ["Diction", "Tone", "Jargon", "Retaliation"], c: "Vocabulary" },
+          { q: "The author's attitude toward the subject matter is referred to as:", a: ["Tone", "Mood", "Aesthetic", "Proclivity"], c: "Vocabulary" },
+          { q: "The emotional atmosphere or feeling created for the reader is the:", a: ["Mood", "Tone", "Denotation", "Connotation"], c: "Vocabulary" },
+          { q: "If something changes so slightly that it is almost impossible to notice, it changes:", a: ["Imperceptibly", "Insidiously", "Manifestly", "Odiously"], c: "Vocabulary" },
+          { q: "A natural inclination or tendency toward a particular behavior is a:", a: ["Proclivity", "Condemnation", "Retaliation", "Desolation"], c: "Vocabulary" },
+          { q: "Something that is highly offensive, repugnant, or hateful is:", a: ["Odious", "Aesthetic", "Tactile", "Invigorating"], c: "Vocabulary" },
+          { q: "A strong expression of disapproval or severe criticism is:", a: ["Condemnation", "Jargon", "Oblivion", "Retaliation"], c: "Vocabulary" },
+          { q: "Specialized language or terminology used by a specific group is:", a: ["Jargon", "Cacophony", "Diction", "Connotation"], c: "Vocabulary" },
+          { q: "A harsh, discordant mixture of sounds is known as:", a: ["Cacophony", "Aesthetic", "Retaliation", "Allotment"], c: "Vocabulary" },
+          { q: "Something that is connected with the sense of touch is:", a: ["Tactile", "Manifest", "Odious", "Insidious"], c: "Vocabulary" },
+          { q: "To become less intense, violent, or severe is to:", a: ["Subside", "Disperse", "Rend", "Incite"], c: "Vocabulary" },
+          { q: "The action of returning a military attack; counterattack:", a: ["Retaliation", "Condemnation", "Proclivity", "Jargon"], c: "Vocabulary" },
+          { q: "Proceeding in a gradual, subtle way, but with harmful effects:", a: ["Insidious", "Imperceptible", "Odious", "Tactile"], c: "Vocabulary" },
+          { q: "To distribute or spread over a wide area:", a: ["Disperse", "Allot", "Squander", "Manifest"], c: "Vocabulary" },
+          { q: "To display or show a quality or feeling by one's acts or appearance:", a: ["Manifest", "Subside", "Incite", "Rend"], c: "Vocabulary" },
+          { q: "To give strength or energy to:", a: ["Invigorate", "Squander", "Disperse", "Subside"], c: "Vocabulary" },
+          { q: "Concerned with beauty or the appreciation of beauty:", a: ["Aesthetic", "Tactile", "Odious", "Insidious"], c: "Vocabulary" },
+          { q: "To tear something into two or more pieces:", a: ["Rend", "Allot", "Squander", "Incite"], c: "Vocabulary" },
+          { q: "The state of being unaware or unconscious of what is happening:", a: ["Oblivion", "Desolation", "Cacophony", "Jargon"], c: "Vocabulary" },
+          { q: "To encourage or stir up violent or unlawful behavior:", a: ["Incite", "Subside", "Disperse", "Allot"], c: "Vocabulary" },
+          { q: "To waste something (especially money or time) in a reckless manner:", a: ["Squander", "Rend", "Invigorate", "Manifest"], c: "Vocabulary" },
+          { q: "A state of complete emptiness or destruction:", a: ["Desolation", "Oblivion", "Proclivity", "Condemnation"], c: "Vocabulary" },
+          { q: "To give or apportion something to someone as a share or task:", a: ["Allot", "Disperse", "Squander", "Rend"], c: "Vocabulary" },
+
+          // --- PLOT (25) ---
+          { q: "What event initially causes Montag to begin questioning his profession?", a: ["His conversation with Clarisse", "Mildred's overdose", "The old woman burning with her books", "Meeting Faber in the park"], c: "Plot" },
+          { q: "What does Mildred do in the beginning of the novel that requires emergency medical intervention?", a: ["She overdoses on sleeping pills", "She is bitten by the Mechanical Hound", "She is burned in a fire", "She crashes her beetle car"], c: "Plot" },
+          { q: "What happens to the old woman whose house is raided by the firemen?", a: ["She strikes a match and burns with her books", "She is arrested and taken to an asylum", "She escapes through a back window", "She surrenders her books peacefully"], c: "Plot" },
+          { q: "What does Montag hide behind the ventilator grille in his home?", a: ["A collection of stolen books", "A radio transmitter from Faber", "Extra money", "A weapon to defend himself"], c: "Plot" },
+          { q: "Who does Montag turn to for help in understanding the books he has stolen?", a: ["Faber", "Clarisse", "Beatty", "Granger"], c: "Plot" },
+          { q: "What plan do Montag and Faber devise to disrupt the fireman system?", a: ["Plant books in firemen's houses and call the alarm", "Assassinate Captain Beatty", "Broadcast a message of rebellion on the parlor walls", "Escape to another country together"], c: "Plot" },
+          { q: "What poem does Montag read to Mildred and her friends, causing them to cry?", a: ["Dover Beach", "The Tyger", "Ozymandias", "The Raven"], c: "Plot" },
+          { q: "Who calls the final alarm on Montag's house?", a: ["Mildred and her friends", "Captain Beatty", "The Mechanical Hound", "Faber"], c: "Plot" },
+          { q: "What is Montag forced to do when the firemen arrive at his house?", a: ["Burn his own house with a flamethrower", "Arrest his wife", "Surrender his hidden books to the Hound", "Flee immediately into the woods"], c: "Plot" },
+          { q: "How does Montag deal with Captain Beatty during the confrontation at Montag's house?", a: ["Montag burns Beatty with the flamethrower", "Montag knocks Beatty unconscious", "Montag convinces Beatty to let him go", "Montag surrenders to him"], c: "Plot" },
+          { q: "What injects Montag's leg, temporarily paralyzing it, as he escapes?", a: ["The Mechanical Hound", "A police dart gun", "Captain Beatty", "A trap in his own home"], c: "Plot" },
+          { q: "Where does Montag run to escape the city authorities?", a: ["The river and then the train tracks", "Faber's underground bunker", "Clarisse's abandoned house", "The old firehouse"], c: "Plot" },
+          { q: "How do the police resolve the televised chase of Montag to satisfy the viewing public?", a: ["They capture and kill an innocent pedestrian", "They admit he escaped", "They show footage of the river washing him away", "They end the broadcast without a conclusion"], c: "Plot" },
+          { q: "Who are the men Montag meets around the campfire in the woods?", a: ["Former academics who memorize books", "Rebel soldiers preparing an attack", "Other fugitive firemen", "Survivors of a previous war"], c: "Plot" },
+          { q: "What book does Montag offer to the group in the woods?", a: ["The Book of Ecclesiastes", "The Republic", "Hamlet", "The Bible (Genesis)"], c: "Plot" },
+          { q: "What major event happens to the city just as Montag meets Granger's group?", a: ["It is destroyed by atomic bombs", "A massive rebellion overthrows the government", "The firehouses all burn down", "A plague wipes out the population"], c: "Plot" },
+          { q: "What do the book people plan to do after the city is destroyed?", a: ["Rebuild the city and share their knowledge", "Stay hidden in the woods forever", "Travel across the ocean", "Hunt down the remaining government leaders"], c: "Plot" },
+          { q: "What excuse does Beatty give for coming to Montag's house when Montag is sick?", a: ["He says it is normal for firemen to occasionally hit a 'crisis' about their job", "He suspects Montag of stealing a book the night before", "He wants to check on Mildred's recovery", "He is delivering a new flamethrower"], c: "Plot" },
+          { q: "What object does Montag try to memorize on the subway while being distracted by the Dentham's Dentifrice jingle?", a: ["The Bible", "A poetry book", "A history of firemen", "Faber's address"], c: "Plot" },
+          { q: "What is the 'green bullet' in the story?", a: ["A two-way radio ear-piece invented by Faber", "A weapon used by the Mechanical Hound", "A special pill Mildred takes", "A fast train connecting the cities"], c: "Plot" },
+          { q: "Why did Faber initially refuse to let Montag into his home?", a: ["He thought it was a trap set by the firemen", "He didn't recognize Montag", "He hated all firemen", "He was hiding other fugitives"], c: "Plot" },
+          { q: "What does Montag do to convince Faber to help him?", a: ["He starts tearing pages out of the Bible", "He threatens to turn Faber in", "He offers Faber money", "He promises to protect him from the Hound"], c: "Plot" },
+          { q: "What happens to Clarisse in the novel?", a: ["She is reportedly run over by a car and killed", "She runs away to join the book people", "She is arrested and sent to an asylum", "She turns Montag in to the authorities"], c: "Plot" },
+          { q: "What does Granger say his grandfather's occupation was?", a: ["A sculptor", "A fireman", "A politician", "A librarian"], c: "Plot" },
+          { q: "What legendary bird does Granger compare human civilization to at the end of the novel?", a: ["The Phoenix", "The Eagle", "The Raven", "The Dove"], c: "Plot" },
+
+          // --- CHARACTERIZATION (25) ---
+          { q: "Which character is described as having a face like a 'snow-covered island upon which rain might fall'?", a: ["Mildred", "Clarisse", "Beatty", "Granger"], c: "Characterization" },
+          { q: "Which character values conformity, television 'family,' and fast-paced driving?", a: ["Mildred", "Clarisse", "Faber", "Montag"], c: "Characterization" },
+          { q: "Which character is highly educated, cynical, and paradoxically uses literature to defend the burning of books?", a: ["Captain Beatty", "Professor Faber", "Granger", "Montag"], c: "Characterization" },
+          { q: "Which character acts as a catalyst for Montag's transformation by asking him if he is happy?", a: ["Clarisse", "Mildred", "Faber", "Beatty"], c: "Characterization" },
+          { q: "How is Montag characterized at the very beginning of the novel?", a: ["He takes fierce joy in his destructive job", "He is deeply depressed and suicidal", "He is secretly reading books", "He is planning a rebellion"], c: "Characterization" },
+          { q: "Which character admits to being a coward because he saw the society changing but didn't speak up?", a: ["Faber", "Montag", "Beatty", "Granger"], c: "Characterization" },
+          { q: "How does the author characterize the Mechanical Hound?", a: ["A sinister, programmable reflection of the society's cruelty", "A loyal companion to the firemen", "A glitchy piece of obsolete technology", "A harmless mascot"], c: "Characterization" },
+          { q: "Which character leads the group of traveling intellectuals?", a: ["Granger", "Faber", "Clement", "Simmons"], c: "Characterization" },
+          { q: "What does Mildred's constant use of 'Seashells' (ear thimbles) suggest about her character?", a: ["She is desperate to distract herself from her empty reality", "She is highly knowledgeable about current events", "She enjoys classical music", "She is hard of hearing"], c: "Characterization" },
+          { q: "How is Captain Beatty's knowledge of literature characterized?", a: ["He has read extensively but weaponizes the knowledge", "He pretends to know books but is actually illiterate", "He only knows what he learned in fireman training", "He only reads government manuals"], c: "Characterization" },
+          { q: "What distinguishes Clarisse's family from others in the society?", a: ["They talk, walk, and engage with each other", "They own the largest parlor walls", "They are all former firemen", "They are government spies"], c: "Characterization" },
+          { q: "Which trait best describes Montag's evolution throughout the novel?", a: ["From mindless conformity to critical awakening", "From rebellious youth to compliant citizen", "From educated scholar to destructive fireman", "From happy husband to depressed loner"], c: "Characterization" },
+          { q: "Faber tells Montag, \"Those who don't build must burn.\" What does this reveal about Faber's view of his society?", a: ["He believes people who create nothing will turn to destruction", "He believes firemen should be retrained to build houses", "He believes old books must be burned to make room for new ones", "He believes Montag should build a weapon to fight the firemen"], c: "Characterization" },
+          { q: "What does Mildred's reaction to her friends leaving in tears reveal about her?", a: ["She prioritizes superficial comfort over genuine emotion", "She is deeply empathetic and worried for them", "She secretly agrees with Montag's reading", "She is angry at her friends for being weak"], c: "Characterization" },
+          { q: "How do the men in the woods view themselves?", a: ["As 'dust jackets' meant merely to preserve the knowledge inside them", "As the new leaders of a future society", "As superior to the people in the city", "As failures who couldn't save their world"], c: "Characterization" },
+          { q: "Which word best describes Captain Beatty's attitude toward human nature?", a: ["Cynical", "Optimistic", "Naive", "Empathetic"], c: "Characterization" },
+          { q: "Why does Montag struggle to understand the books he reads?", a: ["He lacks the foundational context and critical thinking skills", "The books are written in foreign languages", "Mildred constantly sabotages his reading", "The text is too faded to read"], c: "Characterization" },
+          { q: "What motivates Granger's group to memorize books?", a: ["A desire to preserve human heritage until society is ready for it again", "A plan to sell the knowledge later for profit", "A religious belief that books are sacred artifacts", "A punishment imposed on them by the government"], c: "Characterization" },
+          { q: "How does Clarisse contrast with the typical teenagers of her society?", a: ["She observes nature rather than engaging in violent entertainment", "She is more aggressive and destructive", "She is obsessed with the parlor walls", "She wants to become a fireman"], c: "Characterization" },
+          { q: "What does Montag's hands 'acting on their own' to steal books signify?", a: ["His subconscious desire for truth breaking through his conditioning", "A physical disease he has contracted", "A side effect of the flamethrower chemicals", "Mind control by Faber"], c: "Characterization" },
+          { q: "Which character says, 'We need not to be let alone. We need to be really bothered once in a while'?", a: ["Montag", "Mildred", "Beatty", "Clarisse"], c: "Characterization" },
+          { q: "How does Mildred typically handle conflict or uncomfortable feelings?", a: ["By ignoring them and turning up the volume of her screens", "By confronting Montag directly", "By reading self-help books", "By talking to her neighbors"], c: "Characterization" },
+          { q: "What does Beatty's final confrontation with Montag suggest about Beatty?", a: ["He subconsciously wanted to die", "He thought Montag was too weak to pull the trigger", "He didn't realize the flamethrower was loaded", "He was trying to protect Montag from the Hound"], c: "Characterization" },
+          { q: "How is Faber's physical appearance described?", a: ["Old, fragile, and white as if he hadn't been in the sun", "Muscular and intimidating", "Young, energetic, and colorful", "Cybernetically enhanced"], c: "Characterization" },
+          { q: "What defines Granger's philosophy on leaving a legacy?", a: ["You must change something you touch so your soul has somewhere to go", "You must write a book for people to remember you", "You must acquire as much wealth as possible", "You should leave no trace behind"], c: "Characterization" },
+
+          // --- LITERARY DEVICES (25) ---
+          { q: "The firehouse is described as housing a 'brass pole' and 'orange dragons.' Calling the firetruck an 'orange dragon' is an example of:", a: ["Metaphor", "Simile", "Personification", "Hyperbole"], c: "Literary Devices" },
+          { q: "The Mechanical Hound sleeping but not sleeping, living but not living is an example of:", a: ["Paradox", "Onomatopoeia", "Alliteration", "Simile"], c: "Literary Devices" },
+          { q: "Bradbury frequently uses descriptions of light and dark, fire and water. This is an example of:", a: ["Motif", "Foreshadowing", "Irony", "Satire"], c: "Literary Devices" },
+          { q: "When the narrator says the fire hoses spray 'venomous kerosene,' it suggests the destructive, snake-like nature of the firemen. This uses:", a: ["Metaphor", "Allusion", "Irony", "Understatement"], c: "Literary Devices" },
+          { q: "Montag is a fireman whose job is to start fires, not put them out. This is a primary example of:", a: ["Situational Irony", "Verbal Irony", "Dramatic Irony", "Foreshadowing"], c: "Literary Devices" },
+          { q: "The title of Part 1, 'The Hearth and the Salamander,' uses symbols. The salamander represents:", a: ["The firemen's immunity to fire", "The warmth of a home", "The dangerous wildlife in the woods", "Mildred's cold nature"], c: "Literary Devices" },
+          { q: "Montag remembering a childhood memory of trying to fill a sieve with sand while on the subway is an example of:", a: ["Metaphor for his inability to retain the knowledge he reads", "Foreshadowing of the city's destruction", "Personification of the subway", "Hyperbole about his intelligence"], c: "Literary Devices" },
+          { q: "Beatty quotes heavily from literature to argue against it. What device is heavily used in his speeches?", a: ["Allusion", "Onomatopoeia", "Alliteration", "Assonance"], c: "Literary Devices" },
+          { q: "Comparing books to flapping, dying birds as they burn is an example of:", a: ["Personification/Metaphor", "Alliteration", "Irony", "Allusion"], c: "Literary Devices" },
+          { q: "The continuous buzzing of the 'Seashells' and the 'Denham's Dentifrice' commercial creates a sense of overwhelming noise. This technique primarily impacts:", a: ["Mood", "Plot", "Setting", "Resolution"], c: "Literary Devices" },
+          { q: "Granger's story about the Phoenix is a/an ________ for human history and its cycle of destruction and rebirth.", a: ["Allegory/Symbol", "Paradox", "Irony", "Simile"], c: "Literary Devices" },
+          { q: "When Clarisse's face is compared to a clock dial or a mirror, Bradbury is using:", a: ["Simile", "Personification", "Alliteration", "Hyperbole"], c: "Literary Devices" },
+          { q: "The description of Mildred's room as a 'tomb' or a 'mausoleum' heavily utilizes:", a: ["Metaphor to emphasize the deadness of their society", "Simile to describe the size of the room", "Irony because it is brightly lit", "Personification of the walls"], c: "Literary Devices" },
+          { q: "Which literary device is most prominent when Bradbury describes the stomach pump as a 'black cobra'?", a: ["Metaphor", "Allusion", "Irony", "Foreshadowing"], c: "Literary Devices" },
+          { q: "What type of imagery is predominantly used in the opening paragraph describing the burning of books?", a: ["Visual and Tactile (flames, changing colors, heat)", "Auditory (loud sirens)", "Olfactory (smell of kerosene)", "Gustatory (taste of smoke)"], c: "Literary Devices" },
+          { q: "The phrase 'The books leapt and danced like roasted birds' contains:", a: ["Simile and Personification", "Metaphor and Irony", "Alliteration and Assonance", "Hyperbole and Understatement"], c: "Literary Devices" },
+          { q: "Before Montag burns his own house, Beatty says that \"Old Montag wanted to fly near the sun\" and burnt his wings. This line is an allusion to which myth?", a: ["Icarus", "Prometheus", "The Phoenix", "Pandora's Box"], c: "Literary Devices" },
+          { q: "The overall genre of Fahrenheit 451, which uses exaggeration to criticize societal flaws, is:", a: ["Dystopian Fiction / Social Satire", "Historical Fiction", "Romantic Drama", "Fantasy Epic"], c: "Literary Devices" },
+          { q: "The reference to 'Tower of Babel' by the old woman is an example of:", a: ["Biblical Allusion", "Historical Irony", "Greek Mythology", "Metaphor"], c: "Literary Devices" },
+          { q: "When Montag feels a 'dim, pulsing' presence outside his door before knowing it's the Hound, it is an example of:", a: ["Foreshadowing", "Flashback", "Satire", "Allusion"], c: "Literary Devices" },
+          { q: "Bradbury uses repetition of words like 'empty' and 'nothing' when describing Mildred to emphasize:", a: ["The spiritual and emotional void of the society", "Her lack of material possessions", "Her physical hunger", "The silence of the city"], c: "Literary Devices" },
+          { q: "The 'Sieve and the Sand' chapter title is symbolic. What does the sand represent?", a: ["The knowledge Montag is trying to grasp", "The passing of time", "The ashes of the burnt books", "The desert surrounding the city"], c: "Literary Devices" },
+          { q: "What figurative language is used: 'His hands were ravenous'?", a: ["Personification", "Simile", "Allusion", "Onomatopoeia"], c: "Literary Devices" },
+          { q: "The contrast between the bright, fast-paced city and the quiet, slow-paced natural woods is an example of:", a: ["Juxtaposition", "Alliteration", "Metonymy", "Synecdoche"], c: "Literary Devices" },
+          { q: "When the narrator notes that kerosene is nothing but 'perfume' to Montag at first, it uses:", a: ["Metaphor to show his initial love for his job", "Irony because kerosene smells bad", "Simile to describe the liquid", "Allusion to a famous scent"], c: "Literary Devices" },
+
+          // --- ARCHETYPES (15) ---
+          { q: "In the context of the hero's journey, what archetype does Clarisse best represent for Montag?", a: ["The Herald", "The Shadow", "The Trickster", "The Threshold Guardian"], c: "Archetypes" },
+          { q: "Captain Beatty serves as which archetype in Montag's journey?", a: ["The Shadow / Threshold Guardian", "The Mentor", "The Shapeshifter", "The Hero"], c: "Archetypes" },
+          { q: "Professor Faber functions primarily as which archetype?", a: ["The Mentor / Wise Old Man", "The Trickster", "The Shadow", "The Herald"], c: "Archetypes" },
+          { q: "The river Montag floats down represents which universal archetype?", a: ["Rebirth and purification", "Death and destruction", "The passage of time", "An insurmountable obstacle"], c: "Archetypes" },
+          { q: "Fire in the novel serves as a dual archetype. It represents both:", a: ["Destruction and Purification/Rebirth", "Ignorance and Stupidity", "Coldness and Apathy", "Water and Earth"], c: "Archetypes" },
+          { q: "The Phoenix is a classic mythological archetype representing:", a: ["Resurrection from the ashes", "Eternal punishment", "Absolute power", "Wisdom of the ages"], c: "Archetypes" },
+          { q: "Mildred represents the archetype of:", a: ["The Unawakened/Conformist Citizen", "The Rebel", "The Mother Figure", "The Oracle"], c: "Archetypes" },
+          { q: "The Mechanical Hound fits the archetype of:", a: ["The Monster / Threshold Guardian", "The Loyal Animal Companion", "The Trickster", "The Shapeshifter"], c: "Archetypes" },
+          { q: "Granger and his men represent which archetype?", a: ["The Keepers of Knowledge / The Outcasts", "The Corrupt Leaders", "The Innocent Youth", "The Betrayers"], c: "Archetypes" },
+          { q: "The 'wilderness' or 'woods' beyond the city is an archetype for:", a: ["A place of exile, but also truth and natural reflection", "A place of pure evil", "A utopia without hardship", "A place of eternal death"], c: "Archetypes" },
+          { q: "Montag's changing out of his fireman's uniform and into Faber's old clothes symbolizes what archetypal step?", a: ["Shedding his old identity / Rebirth", "Preparing for battle", "Hiding his true evil nature", "Returning with the elixir"], c: "Archetypes" },
+          { q: "The city itself functions as the archetype of:", a: ["The Corrupt / Dystopian Society", "The Promised Land", "The Garden of Eden", "The Sanctuary"], c: "Archetypes" },
+          { q: "What archetypal color is associated with Clarisse to emphasize her innocence and purity?", a: ["White", "Red", "Black", "Orange"], c: "Archetypes" },
+          { q: "Montag, as the protagonist who breaks away from society to find truth, is the archetype of:", a: ["The Seeker / The Hero", "The Mentor", "The Jester", "The Tyrant"], c: "Archetypes" },
+          { q: "The old woman who burns with her books represents the archetype of:", a: ["The Martyr", "The Oracle", "The Trickster", "The Shadow"], c: "Archetypes" },
+
+          // --- INFERENCES (25) ---
+          { q: "Based on the fact that billboards in this society are 200 feet long, what can you infer about the citizens?", a: ["They drive incredibly fast and have short attention spans", "They have poor eyesight", "They appreciate large-scale art", "They walk everywhere"], c: "Inferences" },
+          { q: "Why does the society lower the kindergarten age year after year?", a: ["To indoctrinate children into the state's ideology as early as possible", "Because parents are too busy working", "To ensure children learn to read sooner", "Because children are maturing faster biologically"], c: "Inferences" },
+          { q: "What can be inferred from the fact that the hospital operators who pump Mildred's stomach are not doctors?", a: ["Suicide attempts are so common that machine operators handle them routinely", "The society lacks any real doctors", "Mildred's condition wasn't actually dangerous", "Doctors refuse to treat citizens like Mildred"], c: "Inferences" },
+          { q: "What does Beatty's extensive knowledge of literature imply?", a: ["He has read the books he burns and understands their power", "He was a professor before becoming a fireman", "He makes up quotes to confuse Montag", "The government forces firemen to read"], c: "Inferences" },
+          { q: "When Clarisse asks Montag if he is happy, and he realizes he isn't, what does this imply about his previous state?", a: ["He was living on autopilot, confusing compliance with happiness", "He hated his job from the very beginning", "He was only pretending to be a fireman", "He was angry at Mildred"], c: "Inferences" },
+          { q: "Why do Mildred and her friends find the poem Montag reads so upsetting?", a: ["They are unaccustomed to confronting deep, genuine human emotion", "The poem was highly offensive and profane", "They disagree with the political message of the poem", "They know they will be arrested for hearing it"], c: "Inferences" },
+          { q: "What can be inferred about the government's motive for constantly keeping jets flying overhead?", a: ["To maintain a constant state of underlying anxiety and threat of war", "To entertain the citizens with air shows", "To transport the large population quickly", "To control the weather"], c: "Inferences" },
+          { q: "What does the lack of front porches in the society signify?", a: ["The government discourages socializing, thinking, and idleness", "Architectural styles favored modern efficiency", "People prefer to be in the backyard", "Porches are fire hazards"], c: "Inferences" },
+          { q: "If the Hound reacts aggressively to Montag even before he actively rebels, what can we infer?", a: ["Beatty or someone else programmed it to monitor Montag's chemical guilt", "The Hound is malfunctioning and attacks randomly", "Montag smells strongly of other dogs", "The Hound hates all firemen"], c: "Inferences" },
+          { q: "What is Bradbury implying by having the 'family' on the parlor walls address the viewer directly but say nothing of substance?", a: ["Technology creates an illusion of intimacy to replace real human connection", "The actors are highly skilled improvisers", "The government wants people to learn acting", "The technology is broken"], c: "Inferences" },
+          { q: "When Faber says, 'It's not books you need, it's some of the things that once were in books,' what is he inferring?", a: ["The physical object doesn't matter; the deep meaning and reflection do", "Books are obsolete and should be replaced by screens", "They need to digitize the books to save space", "People need to learn to make their own paper"], c: "Inferences" },
+          { q: "Based on the ending, what can be inferred about the future of the book people?", a: ["They will use their preserved knowledge to help rebuild a more mindful society", "They will become the new oppressive government", "They will eventually forget the books", "They will be hunted down by the surviving military"], c: "Inferences" },
+          { q: "What does Montag's inability to remember where he and Mildred met imply?", a: ["Their marriage lacks deep connection and meaningful history", "He has amnesia from a head injury", "They met through a government matchmaking program", "Mildred erased his memory"], c: "Inferences" },
+          { q: "Why does society consider Clarisse 'anti-social'?", a: ["Because she wants to engage in meaningful conversation rather than violence", "Because she constantly attacks other teenagers", "Because she refuses to leave her house", "Because she steals from stores"], c: "Inferences" },
+          { q: "What can you infer about the impact of the society's education system on its youth?", a: ["It strips them of empathy, leading to reckless and violent behavior", "It makes them highly intelligent but physically weak", "It prepares them perfectly for careers in science", "It encourages deep philosophical debate"], c: "Inferences" },
+          { q: "What is implied by the society's complete reliance on the mechanical hound to find criminals?", a: ["They trust absolute technological enforcement over human judgment", "They do not have enough police officers", "Dogs are extinct in this world", "The citizens demand animal cruelty"], c: "Inferences" },
+          { q: "What can be inferred about Beatty's desire to die?", a: ["He secretly recognized the emptiness of his life and the society he enforced", "He knew he had cancer and wanted it to end quickly", "He thought it would make him a martyr", "He lost a bet to Montag"], c: "Inferences" },
+          { q: "Why did the government stage a fake capture of 'Montag' on television?", a: ["To maintain the illusion of absolute state control and keep the populace placated", "Because they genuinely thought the innocent man was Montag", "To warn the real Montag to stay away", "To win an Emmy award"], c: "Inferences" },
+          { q: "What implies that a war is coming throughout the novel?", a: ["The constant hum of bomber jets and brief radio announcements", "Faber directly states he is an enemy spy", "Montag finds a secret military document", "Mildred's friends are drafted into the army"], c: "Inferences" },
+          { q: "What can be inferred from the fact that firemen are the main enforcers of the law?", a: ["Destruction, rather than justice, is the primary method of state control", "Fire is the only weapon the government has", "Buildings are extremely flammable", "People respect firemen more than police"], c: "Inferences" },
+          { q: "What does the people's obsession with driving at dangerous speeds suggest?", a: ["They use adrenaline to mask their deep emotional numbness and depression", "They are frequently late for work", "The cars are designed to be uncontrollable", "They are trying to escape the city"], c: "Inferences" },
+          { q: "When Granger says, 'We're remembering. That's where we'll win out in the long run,' what does he infer about the nature of tyranny?", a: ["Tyranny relies on erasing history; preserving memory is the ultimate rebellion", "Tyranny can only be defeated by physical violence", "Tyranny is easily forgotten", "Tyranny is permanent"], c: "Inferences" },
+          { q: "What is inferred by the society burning books rather than just banning them?", a: ["The physical act of destruction is a public spectacle to instill fear", "Burning them is the only way to destroy the paper", "They need the heat to warm the city", "Books are toxic to touch"], c: "Inferences" },
+          { q: "What can we infer about Mrs. Phelps crying when Montag reads the poem?", a: ["She possesses repressed human emotions that the poem unlocked", "She is allergic to the dust on the book", "She is terrified of Captain Beatty finding out", "She is acting to get Montag in trouble"], c: "Inferences" },
+          { q: "What does Montag floating in the river signify about his connection to society?", a: ["He is completely cut off from the technology and speed of his old life", "He has officially joined the navy", "He is trying to drown himself", "He is washing off the scent of books"], c: "Inferences" },
+
+          // --- READING COMPREHENSION (10 included here to reach ~150 total context - expanding is easy) ---
+          { q: "According to Beatty, why were books initially banned?", a: ["Various minority groups were offended by them, leading to self-censorship before the government stepped in", "A dictator took over and banned them overnight", "Paper became too expensive to produce", "They caused a plague"], c: "Reading Comprehension" },
+          { q: "What was Faber's profession before the current society?", a: ["English Professor", "Fireman", "Politician", "Doctor"], c: "Reading Comprehension" },
+          { q: "What is the primary function of the 'parlor walls'?", a: ["Interactive, immersive television that acts as a surrogate family", "Displaying government propaganda posters", "Heating the home", "Monitoring the citizens with hidden cameras"], c: "Reading Comprehension" },
+          { q: "How many books does Montag initially show to Mildred when he reveals his secret?", a: ["About twenty", "One", "Over a hundred", "None, he keeps them completely hidden"], c: "Reading Comprehension" },
+          { q: "What question does Clarisse ask that truly unsettles Montag?", a: ["Are you happy?", "Do you read the books you burn?", "Are you in love with your wife?", "How long have you been a fireman?"], c: "Reading Comprehension" },
+          { q: "What happens to the city at the end of the novel?", a: ["It is vaporized by bombs in an instant", "It slowly burns down due to a fireman strike", "It is overgrown by the surrounding forest", "It continues on exactly as before"], c: "Reading Comprehension" },
+          { q: "Who is the author of Fahrenheit 451?", a: ["Ray Bradbury", "George Orwell", "Aldous Huxley", "Kurt Vonnegut"], c: "Reading Comprehension" },
+          { q: "What temperature is paper stated to burn at in the novel's title?", a: ["451 degrees Fahrenheit", "451 degrees Celsius", "100 degrees Celsius", "951 degrees Fahrenheit"], c: "Reading Comprehension" },
+          { q: "What does the Mechanical Hound use to track its prey?", a: ["Chemical/Olfactory index", "Visual facial recognition", "Heat signatures", "Microchip tracking"], c: "Reading Comprehension" },
+          { q: "How does Montag throw the Mechanical Hound off his scent?", a: ["He wears Faber's clothes, drinks whiskey, and floats down the river", "He hides in a lead-lined bunker", "He sets a decoy fire in the opposite direction", "He hacks into the Hound's programming"], c: "Reading Comprehension" }
+        ];
+
+        const EXTRA_QUESTIONS = [
+          { q: "What happens when Montag tries to read on the subway?", a: ["A loud advertisement distracts him from thinking", "He is arrested by a transit guard", "Someone steals his book", "He finishes the entire book"], c: "Reading Comprehension" },
+          { q: "According to Faber, what three things are missing from society?", a: ["Quality of information, leisure to digest it, and the right to act on it", "Money, power, and respect", "Television, fast cars, and loud music", "Food, water, and shelter"], c: "Reading Comprehension" },
+          { q: "How does Mildred react when she realizes her house is going to be burned?", a: ["She gets in a taxi and worries about her 'family' on the screens", "She tries to save Montag", "She fights Captain Beatty", "She runs into the burning house"], c: "Reading Comprehension" },
+          { q: "What animal does Bradbury frequently compare the fire hose to?", a: ["A great python", "A roaring lion", "A charging rhino", "A flying eagle"], c: "Literary Devices" },
+          { q: "What does the sieve and the sand metaphor primarily illustrate about Montag?", a: ["His frustration in trying to retain meaningful knowledge in a distracting world", "His desire to go to the beach", "His childhood trauma", "His inability to do his job as a fireman"], c: "Literary Devices" }
+        ];
+
+        const FULL_BANK = [...QUESTION_BANK, ...EXTRA_QUESTIONS];
+
+        const shuffleArray = (array) => {
+          let shuffled = [...array];
+          for (let i = shuffled.length - 1; i > 0; i--) {
+            const j = Math.floor(Math.random() * (i + 1));
+            [shuffled[i], shuffled[j]] = [shuffled[j], shuffled[i]];
+          }
+          return shuffled;
+        };
+
+        // --- CATEGORY STYLING ---
+        const CATEGORY_STYLE = {
+          "Vocabulary":            { icon: "📖", color: "#ffd166" },
+          "Plot":                  { icon: "🧭", color: "#ff9f43" },
+          "Characterization":      { icon: "🎭", color: "#ff6b9d" },
+          "Literary Devices":      { icon: "✒️", color: "#c77dff" },
+          "Archetypes":            { icon: "🦅", color: "#4cc9f0" },
+          "Inferences":            { icon: "🔍", color: "#2ee6a6" },
+          "Reading Comprehension": { icon: "📜", color: "#ffe66d" }
+        };
+        const TEAM_COLOR = { 1: "var(--t1)", 2: "var(--t2)" };
+        const LETTERS = ["A", "B", "C", "D"];
+
+        function Embers() {
+          const embers = useMemo(() => Array.from({ length: 38 }, (_, i) => ({
+            id: i,
+            left: Math.random() * 100,
+            size: 3 + Math.random() * 6,
+            duration: 7 + Math.random() * 9,
+            delay: -Math.random() * 16,
+            drift: (Math.random() * 160 - 80) + "px"
+          })), []);
+          return (
+            <div className="embers" aria-hidden="true">
+              {embers.map(e => (
+                <span key={e.id} className="ember" style={{
+                  left: e.left + "%", width: e.size, height: e.size,
+                  animationDuration: e.duration + "s", animationDelay: e.delay + "s", "--drift": e.drift
+                }} />
+              ))}
+            </div>
+          );
+        }
+
+
+        function Flames() {
+          const tongues = useMemo(() => {
+            const out = [];
+            const layers = [
+              { cls: "back",  count: 16, w: [7, 11],  h: [16, 24], s: [1.0, 1.35] },
+              { cls: "mid",   count: 20, w: [5, 8.5], h: [11, 17], s: [0.9, 1.3] },
+              { cls: "front", count: 22, w: [3.5, 6], h: [6, 11],  s: [0.8, 1.25] }
+            ];
+            const r = (a, b) => a + Math.random() * (b - a);
+            layers.forEach(L => {
+              for (let i = 0; i < L.count; i++) {
+                const w = r(L.w[0], L.w[1]);
+                out.push({
+                  key: L.cls + i, cls: L.cls,
+                  left: (i / L.count) * 104 - 4 + r(-1.5, 1.5),
+                  w, h: r(L.h[0], L.h[1]),
+                  s1: r(L.s[0], (L.s[0] + L.s[1]) / 2), s2: r((L.s[0] + L.s[1]) / 2, L.s[1]),
+                  d: r(0.6, 1.4), dl: -r(0, 2)
+                });
+              }
+            });
+            return out;
+          }, []);
+          return (
+            <div className="flames" aria-hidden="true">
+              {tongues.map(t => (
+                <div key={t.key} className={"tongue " + t.cls} style={{
+                  left: t.left + "vw", width: t.w + "vw", height: t.h + "vh", marginLeft: -t.w / 2 + "vw",
+                  "--s1": t.s1, "--s2": t.s2, "--d": t.d + "s", "--dl": t.dl + "s"
+                }}><i /></div>
+              ))}
+              <div className="flame-bed" />
+            </div>
+          );
+        }
+
+        // Realistic fire salamander (Salamandra salamandra), top-down view, sits behind the title
+        function Salamander() {
+          const blotches = [
+            [338,44,7,4,-20],[338,66,7,4,20],[352,52,5,3,0],[296,45,10,5,-8],[278,64,12,5,6],[256,44,11,5,4],
+            [236,63,10,5,-6],[214,46,9,4,10],[168,50,10,4,-8],[140,58,9,3,6],[110,54,8,3,-4],[78,56,7,2.6,4],[48,58,6,2.2,0]
+          ];
+          return (
+            <svg className="sala-static" viewBox="0 0 400 110" aria-hidden="true">
+              <defs>
+                <radialGradient id="salaSkinR" cx="55%" cy="40%" r="65%">
+                  <stop offset="0" stopColor="#3b3433" />
+                  <stop offset="0.55" stopColor="#171211" />
+                  <stop offset="1" stopColor="#050303" />
+                </radialGradient>
+                <radialGradient id="blotchG" cx="40%" cy="35%" r="70%">
+                  <stop offset="0" stopColor="#ffe27a" />
+                  <stop offset="0.6" stopColor="#ffb000" />
+                  <stop offset="1" stopColor="#e76f00" />
+                </radialGradient>
+                <filter id="salaShadow" x="-10%" y="-20%" width="120%" height="140%">
+                  <feDropShadow dx="0" dy="3" stdDeviation="3" floodColor="#000" floodOpacity=".6" />
+                </filter>
+              </defs>
+              <g filter="url(#salaShadow)">
+                {/* limbs */}
+                <g stroke="#0d0909" strokeLinecap="round" strokeLinejoin="round" fill="none">
+                  <path d="M305 42 Q312 24 320 15 L331 10" strokeWidth="9" />
+                  <path d="M305 68 Q312 86 320 95 L331 100" strokeWidth="9" />
+                  <path d="M208 41 Q198 24 189 16 L177 11" strokeWidth="10" />
+                  <path d="M208 69 Q198 86 189 94 L177 99" strokeWidth="10" />
+                  {/* toes */}
+                  <g strokeWidth="3">
+                    <path d="M331 10 L339 5 M331 10 L340 10 M331 10 L337 15 M331 10 L333 3" />
+                    <path d="M331 100 L339 105 M331 100 L340 100 M331 100 L337 95 M331 100 L333 107" />
+                    <path d="M177 11 L168 5 M177 11 L167 10 M177 11 L170 16 M177 11 L175 3 M177 11 L180 3" />
+                    <path d="M177 99 L168 105 M177 99 L167 100 M177 99 L170 94 M177 99 L175 107 M177 99 L180 107" />
+                  </g>
+                </g>
+                {/* body outline: tail tip -> head -> back */}
+                <path fill="url(#salaSkinR)" d="
+                  M6 60 Q60 44 120 50 C150 53 175 41 200 39 C240 36 290 36 318 40
+                  C328 42 333 39 340 36 C355 30 380 32 390 45 C397 52 397 58 390 65
+                  C380 78 355 80 340 74 C333 71 328 68 318 70 C290 74 240 74 200 71
+                  C175 69 150 63 120 61 Q60 66 6 60 Z" />
+                {/* costal grooves */}
+                <g stroke="#000" strokeWidth="1" opacity=".45">
+                  {[226,240,254,268,282,296].map(x => <path key={x} d={`M${x} 40 Q${x+2} 55 ${x} 71`} fill="none" />)}
+                </g>
+                {/* yellow-orange warning blotches */}
+                {blotches.map(([cx,cy,rx,ry,rot],i) => (
+                  <ellipse key={i} cx={cx} cy={cy} rx={rx} ry={ry} transform={`rotate(${rot} ${cx} ${cy})`} fill="url(#blotchG)" />
+                ))}
+                {/* parotoid glands */}
+                <ellipse cx="350" cy="41" rx="9" ry="4" fill="url(#blotchG)" transform="rotate(-12 350 41)" />
+                <ellipse cx="350" cy="69" rx="9" ry="4" fill="url(#blotchG)" transform="rotate(12 350 69)" />
+                {/* eyes */}
+                <g>
+                  <ellipse cx="372" cy="40" rx="5.5" ry="4.5" fill="#000" />
+                  <ellipse cx="372" cy="70" rx="5.5" ry="4.5" fill="#000" />
+                  <circle cx="373.5" cy="38.5" r="1.4" fill="#fff" opacity=".85" />
+                  <circle cx="373.5" cy="68.5" r="1.4" fill="#fff" opacity=".85" />
+                </g>
+                {/* nostrils */}
+                <circle cx="391" cy="52" r=".9" fill="#000" /><circle cx="391" cy="58" r=".9" fill="#000" />
+                {/* glossy wet-skin highlight */}
+                <path d="M130 52 C170 47 200 43 240 42 C280 41 310 42 330 44" stroke="#fff" strokeWidth="2" strokeLinecap="round" fill="none" opacity=".18" />
+                <path d="M352 38 C362 35 376 36 384 44" stroke="#fff" strokeWidth="1.5" strokeLinecap="round" fill="none" opacity=".2" />
+              </g>
+            </svg>
+          );
+        }
+
+        function FahrenheitMatching() {
+          const [phase, setPhase] = useState('welcome');
+          const [teamTurn, setTeamTurn] = useState(1);
+          const [scores, setScores] = useState({ 1: 0, 2: 0 });
+          const [teamNames, setTeamNames] = useState({ 1: "Team 1", 2: "Team 2" });
+
+          const [currentQ, setCurrentQ] = useState(null);
+          const [qNumber, setQNumber] = useState(1);
+          const [feedback, setFeedback] = useState({ isCorrect: false, correctText: "" });
+
+          const [cards, setCards] = useState([]);
+          const [flipped, setFlipped] = useState([]);
+          const [shaking, setShaking] = useState([]);
+          const [boardMsg, setBoardMsg] = useState(null);
+          const [showResetConfirm, setShowResetConfirm] = useState(false);
+
+          // Refs keep values fresh inside timers (avoids stale-state bugs)
+          const questionsRef = useRef([]);
+          const qIndexRef = useRef(0);
+          const lockRef = useRef(false);
+          const matchedRef = useRef(0);
+          const timersRef = useRef([]);
+          const later = (fn, ms) => { const t = setTimeout(fn, ms); timersRef.current.push(t); };
+          const clearTimers = () => { timersRef.current.forEach(clearTimeout); timersRef.current = []; };
+
+          const loadQuestion = (index) => {
+            let list = questionsRef.current;
+            if (index >= list.length) {           // ran out: reshuffle and start over
+              list = shuffleArray(FULL_BANK);
+              questionsRef.current = list;
+              index = 0;
+            }
+            const raw = list[index];
+            setCurrentQ({
+              text: raw.q,
+              category: raw.c,
+              correctText: raw.a[0],
+              options: shuffleArray(raw.a.map((text, i) => ({ text, isCorrect: i === 0 })))
+            });
+            qIndexRef.current = index;
+            setQNumber(index + 1);
+          };
+
+          const startNewGame = (goToWelcome = true) => {
+            clearTimers();
+            questionsRef.current = shuffleArray(FULL_BANK);
+            loadQuestion(0);
+            setCards(shuffleArray([...ICONS, ...ICONS]).map((icon, idx) => ({
+              id: idx, icon, isFlipped: false, isMatched: false, owner: null
+            })));
+            setScores({ 1: 0, 2: 0 });
+            setTeamTurn(1);
+            setFlipped([]);
+            setShaking([]);
+            setBoardMsg(null);
+            lockRef.current = false;
+            matchedRef.current = 0;
+            setShowResetConfirm(false);
+            setPhase(goToWelcome ? 'welcome' : 'question');
+          };
+
+          const passTurn = () => {
+            setTeamTurn(t => (t === 1 ? 2 : 1));
+            loadQuestion(qIndexRef.current + 1);
+            setPhase('question');
+          };
+
+          const handleAnswer = (opt) => {
+            setFeedback({ isCorrect: opt.isCorrect, chosen: opt.text, correctText: currentQ.correctText });
+            setPhase('feedback');
+          };
+
+          const handleFeedbackContinue = () => {
+            if (feedback.isCorrect) setPhase('board');
+            else passTurn();
+          };
+
+          const handleCardClick = (id) => {
+            if (phase !== 'board' || lockRef.current) return;
+            const card = cards.find(c => c.id === id);
+            if (!card || card.isFlipped || card.isMatched) return;
+
+            setCards(prev => prev.map(c => c.id === id ? { ...c, isFlipped: true } : c));
+            const nowFlipped = [...flipped, id];
+            setFlipped(nowFlipped);
+            if (nowFlipped.length === 2) {
+              lockRef.current = true;
+              evaluatePair(nowFlipped);
+            }
+          };
+
+          const evaluatePair = ([a, b]) => {
+            const iconA = cards.find(c => c.id === a).icon;
+            const iconB = cards.find(c => c.id === b).icon;
+            const team = teamTurn;
+            const teamName = teamNames[team];
+
+            later(() => {
+              if (iconA === iconB) {
+                setCards(prev => prev.map(c => (c.id === a || c.id === b) ? { ...c, isMatched: true, owner: team } : c));
+                setScores(prev => ({ ...prev, [team]: prev[team] + 1 }));
+                matchedRef.current += 1;
+                const finished = matchedRef.current === ICONS.length;
+                setBoardMsg({ good: true, text: `🔥 Match! +1 for ${teamName}` });
+                later(() => {
+                  setFlipped([]); setBoardMsg(null); lockRef.current = false;
+                  if (finished) setPhase('gameOver'); else passTurn();
+                }, 1400);
+              } else {
+                setShaking([a, b]);
+                setBoardMsg({ good: false, text: "No match. The turn passes." });
+                later(() => {
+                  setCards(prev => prev.map(c => (c.id === a || c.id === b) ? { ...c, isFlipped: false } : c));
+                  setShaking([]); setFlipped([]); setBoardMsg(null); lockRef.current = false;
+                  passTurn();
+                }, 1400);
+              }
+            }, 800);
+          };
+
+          // Keyboard shortcuts: 1-4 / A-D to answer, Enter to continue
+          useEffect(() => {
+            const onKey = (e) => {
+              if (showResetConfirm || e.target.tagName === 'INPUT') return;
+              if (phase === 'question' && currentQ) {
+                const k = e.key.toUpperCase();
+                let idx = ["1","2","3","4"].indexOf(k);
+                if (idx === -1) idx = LETTERS.indexOf(k);
+                if (idx > -1 && currentQ.options[idx]) handleAnswer(currentQ.options[idx]);
+              } else if (phase === 'feedback' && (e.key === 'Enter' || e.key === ' ')) {
+                e.preventDefault(); handleFeedbackContinue();
+              } else if (phase === 'welcome' && e.key === 'Enter') {
+                setPhase('question');
+              }
+            };
+            window.addEventListener('keydown', onKey);
+            return () => window.removeEventListener('keydown', onKey);
+          });
+
+          useEffect(() => { startNewGame(true); return clearTimers; }, []);
+
+          const toggleFullscreen = () => {
+            try {
+              if (!document.fullscreenElement) document.documentElement.requestFullscreen();
+              else document.exitFullscreen();
+            } catch (e) { /* not available in some embeds */ }
+          };
+
+          if (!currentQ) return <div className="min-h-screen grid place-items-center font-display text-2xl flame-text">Kindling…</div>;
+
+          const matchesFound = scores[1] + scores[2];
+          const cat = CATEGORY_STYLE[currentQ.category] || { icon: "🔥", color: "#ffb627" };
+          const inGame = phase !== 'welcome' && phase !== 'gameOver';
+
+          return (
+            <div className="min-h-screen flex flex-col items-center relative">
+              <div className="heat-glow" />
+              <Embers />
+              <Flames />
+
+              {/* ---------- HEADER ---------- */}
+              <header className="w-full relative z-10 px-4 sm:px-8 py-3"
+                style={{ background: "linear-gradient(180deg, rgba(120,15,15,0.85), rgba(60,8,10,0.65))", borderBottom: "2px solid rgba(255,140,50,0.5)", boxShadow: "0 8px 30px rgba(0,0,0,0.45)" }}>
+                <div className="max-w-6xl mx-auto flex flex-col md:flex-row items-center justify-between gap-3">
+                  <div className="title-wrap">
+                    <Salamander />
+                    <h1 className="font-display text-2xl sm:text-3xl font-bold uppercase flame-text relative">🔥 Fahrenheit 451 Review Game</h1>
+                  </div>
+
+                  <div className="flex items-center gap-3 flex-wrap justify-center">
+                    {[1, 2].map(t => (
+                      <div key={t} className={`team-pod ${inGame && teamTurn === t ? 'active-' + t : ''}`}>
+                        <span className="dot" style={{ background: TEAM_COLOR[t], boxShadow: `0 0 10px ${TEAM_COLOR[t]}` }} />
+                        <span className="font-bold text-sm sm:text-base">{teamNames[t]}</span>
+                        <span className="font-display text-xl sm:text-2xl" style={{ color: TEAM_COLOR[t] }}>{scores[t]}</span>
+                      </div>
+                    ))}
+                    <button onClick={toggleFullscreen} className="btn-ghost text-xs sm:text-sm py-1.5 px-3" title="Full screen for projecting">⛶ Full screen</button>
+                    {inGame && (
+                      <button onClick={() => setShowResetConfirm(true)} className="btn-ghost text-xs sm:text-sm py-1.5 px-3">↻ Restart</button>
+                    )}
+                  </div>
+                </div>
+
+                {inGame && (
+                  <div className="max-w-6xl mx-auto mt-3 flex items-center gap-3 text-xs sm:text-sm text-orange-100/80">
+                    <span className="whitespace-nowrap font-bold">Pairs found: {matchesFound} / {ICONS.length}</span>
+                    <div className="progress-track flex-grow"><div className="progress-fill" style={{ width: `${(matchesFound / ICONS.length) * 100}%` }} /></div>
+                  </div>
+                )}
+              </header>
+
+              {/* ---------- MAIN ---------- */}
+              <main className="relative z-10 flex-grow w-full max-w-6xl px-4 sm:px-6 py-6 flex flex-col items-center justify-center">
+
+                {/* WELCOME */}
+                {phase === 'welcome' && (
+                  <div className="panel pop-in w-full max-w-3xl p-6 sm:p-10 text-center">
+                    <div className="text-5xl sm:text-6xl mb-2"><span className="float-slow">📚</span> <span className="float-slow" style={{ animationDelay: "-1.5s" }}>🔥</span></div>
+                    <h2 className="font-display text-4xl sm:text-6xl font-bold uppercase flame-text leading-tight">The Firehouse Challenge</h2>
+                    <p className="mt-2 text-orange-200 font-bold uppercase tracking-widest text-sm sm:text-base">Fahrenheit 451 · Two-Team Review</p>
+
+                    <p className="mt-5 text-orange-50/90 text-base sm:text-lg">
+                      <strong className="text-white">{FULL_BANK.length} questions</strong> aligned with the <strong className="text-white">Virginia 10th Grade SOL Standards</strong>.
+                    </p>
+
+                    {/* How to play: 3 steps */}
+                    <div className="grid sm:grid-cols-3 gap-3 sm:gap-4 mt-6 text-left">
+                      {[
+                        { n: 1, icon: "❓", title: "Answer", body: "Your team answers a question about plot, characters, devices, archetypes, inferences, comprehension, or vocabulary." },
+                        { n: 2, icon: "🃏", title: "Flip", body: "Answer correctly and you flip two numbered cards on the board." },
+                        { n: 3, icon: "🏆", title: "Match", body: "Find a matching pair to score. Then the other team goes. Most pairs wins!" }
+                      ].map(s => (
+                        <div key={s.n} className="rounded-2xl p-4" style={{ background: "rgba(255,255,255,0.06)", border: "1.5px solid rgba(255,170,80,0.3)" }}>
+                          <div className="flex items-center gap-2 mb-1">
+                            <span className="font-display w-8 h-8 rounded-full grid place-items-center text-black" style={{ background: "linear-gradient(180deg,#ffe08a,#ff8a2a)" }}>{s.n}</span>
+                            <span className="font-display text-xl text-orange-200">{s.icon} {s.title}</span>
+                          </div>
+                          <p className="text-sm text-orange-50/80 leading-snug">{s.body}</p>
+                        </div>
+                      ))}
+                    </div>
+
+                    {/* Team names */}
+                    <div className="grid sm:grid-cols-2 gap-3 mt-6">
+                      {[1, 2].map(t => (
+                        <label key={t} className="flex items-center gap-3 rounded-xl px-4 py-2" style={{ background: "rgba(0,0,0,0.35)", border: `2px solid ${TEAM_COLOR[t]}` }}>
+                          <span className="dot w-3 h-3 rounded-full" style={{ background: TEAM_COLOR[t], boxShadow: `0 0 10px ${TEAM_COLOR[t]}` }} />
+                          <input
+                            value={teamNames[t]}
+                            maxLength={18}
+                            onChange={e => setTeamNames(n => ({ ...n, [t]: e.target.value || `Team ${t}` }))}
+                            onFocus={e => e.target.select()}
+                            className="bg-transparent outline-none w-full font-bold text-lg text-white"
+                            aria-label={`Name for team ${t}`}
+                          />
+                          <span className="text-xs text-orange-200/60 whitespace-nowrap">✎ rename</span>
+                        </label>
+                      ))}
+                    </div>
+
+                    <button onClick={() => setPhase('question')} className="btn-fire mt-8 text-2xl sm:text-3xl py-4 px-12">Ignite the Game</button>
+                    <p className="mt-4 text-xs text-orange-200/60">Tip: press <kbd>1</kbd>–<kbd>4</kbd> to answer and <kbd>Enter</kbd> to continue.</p>
+                  </div>
+                )}
+
+                {/* QUESTION */}
+                {phase === 'question' && (
+                  <div key={qNumber + '-' + teamTurn} className="panel pop-in w-full max-w-3xl p-6 sm:p-9">
+                    <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
+                      <div className="font-display text-lg sm:text-xl px-4 py-1 rounded-full text-black"
+                        style={{ background: TEAM_COLOR[teamTurn], boxShadow: `0 0 20px ${TEAM_COLOR[teamTurn]}` }}>
+                        {teamNames[teamTurn]}'s turn
+                      </div>
+                      <div className="flex items-center gap-2 px-3 py-1 rounded-full text-sm font-bold"
+                        style={{ color: cat.color, border: `1.5px solid ${cat.color}`, background: "rgba(0,0,0,0.3)" }}>
+                        <span>{cat.icon}</span>{currentQ.category}
+                      </div>
+                    </div>
+
+                    <h2 className="text-xl sm:text-2xl font-bold leading-relaxed text-white">{currentQ.text}</h2>
+
+                    <div className="grid grid-cols-1 gap-3 mt-6">
+                      {currentQ.options.map((opt, i) => (
+                        <button key={i} onClick={() => handleAnswer(opt)} className="answer text-base sm:text-lg">
+                          <span className="letter">{LETTERS[i]}</span>
+                          <span>{opt.text}</span>
+                        </button>
+                      ))}
+                    </div>
+                    <div className="mt-6 text-center text-orange-200/60 text-sm">Question {qNumber} of {FULL_BANK.length}</div>
+                  </div>
+                )}
+
+                {/* FEEDBACK */}
+                {phase === 'feedback' && (
+                  <div className="panel pop-in w-full max-w-2xl p-8 sm:p-10 text-center"
+                    style={{ background: feedback.isCorrect ? "linear-gradient(180deg, rgba(20,90,50,0.85), rgba(10,45,25,0.85))" : "linear-gradient(180deg, rgba(130,20,30,0.85), rgba(60,8,14,0.85))" }}>
+                    <div className="text-6xl mb-2">{feedback.isCorrect ? "🔥" : "💨"}</div>
+                    <h2 className="font-display text-4xl sm:text-5xl font-bold uppercase" style={{ color: feedback.isCorrect ? "#7dffb0" : "#ff8a8a" }}>
+                      {feedback.isCorrect ? "Correct!" : "Not quite!"}
+                    </h2>
+                    <p className="text-lg sm:text-xl mt-3 text-white/90">
+                      {feedback.isCorrect
+                        ? <>{teamNames[teamTurn]} earns a trip to the board.</>
+                        : <>{teamNames[teamTurn]}'s turn is over.</>}
+                    </p>
+                    
+                    <button onClick={handleFeedbackContinue} className="btn-fire mt-8 text-xl py-3 px-10">
+                      {feedback.isCorrect ? "Go to the Board →" : `Next: ${teamNames[teamTurn === 1 ? 2 : 1]} →`}
+                    </button>
+                  </div>
+                )}
+
+                {/* BOARD */}
+                {phase === 'board' && (
+                  <div className="w-full flex flex-col items-center pop-in">
+                    <h2 className="font-display text-2xl sm:text-3xl uppercase mb-1" style={{ color: TEAM_COLOR[teamTurn], textShadow: `0 0 18px ${TEAM_COLOR[teamTurn]}` }}>
+                      {teamNames[teamTurn]}: pick two cards
+                    </h2>
+                    <p className="text-orange-100/70 text-sm mb-4">{flipped.length === 0 ? "Choose your first card" : flipped.length === 1 ? "Now choose a second card" : "Checking…"}</p>
+
+                    <div className="board-stage w-full flex justify-center">
+                      <div className="board" style={{ width: "min(94vw, calc(100vh - 300px), 820px)", minWidth: "300px" }}>
+                        {cards.map((card, index) => {
+                          const revealed = card.isFlipped || card.isMatched;
+                          const classes = [
+                            "card-scene",
+                            revealed ? "revealed" : "",
+                            card.isMatched ? `matched owner-${card.owner}` : "",
+                            shaking.includes(card.id) ? "shake" : ""
+                          ].join(" ");
+                          return (
+                            <button
+                              key={card.id}
+                              className={classes}
+                              onClick={() => handleCardClick(card.id)}
+                              disabled={revealed || flipped.length === 2}
+                              aria-label={revealed ? `Card ${index + 1}: ${card.icon}` : `Card ${index + 1}`}
+                            >
+                              <div className="card-inner">
+                                <div className="card-face card-front">
+                                  <span className="watermark">🔥</span>
+                                  <span className="num">{index + 1}</span>
+                                </div>
+                                <div className="card-face card-back">
+                                  <span className="icon">{card.icon}</span>
+                                  {card.isMatched && (
+                                    <span className="owner-badge" style={{ background: TEAM_COLOR[card.owner] }}>
+                                      {teamNames[card.owner].slice(0, 8)}
+                                    </span>
+                                  )}
+                                </div>
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+
+                    <div className="h-14 mt-5 flex items-center">
+                      {boardMsg && (
+                        <div className="toast font-display text-xl sm:text-2xl px-6 py-2 rounded-full"
+                          style={boardMsg.good
+                            ? { background: "linear-gradient(180deg,#ffe08a,#ff8a2a)", color: "#2a0700", boxShadow: "0 0 30px rgba(255,160,40,0.7)" }
+                            : { background: "rgba(0,0,0,0.5)", color: "#ffc2b0", border: "1.5px solid rgba(255,120,90,0.6)" }}>
+                          {boardMsg.text}
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                )}
+
+                {/* GAME OVER */}
+                {phase === 'gameOver' && (() => {
+                  const winner = scores[1] > scores[2] ? 1 : scores[2] > scores[1] ? 2 : 0;
+                  return (
+                    <div className="panel pop-in w-full max-w-2xl p-8 sm:p-12 text-center">
+                      <div className="text-6xl sm:text-7xl mb-2"><span className="float-slow">{winner ? "🏆" : "🤝"}</span></div>
+                      <h2 className="font-display text-5xl sm:text-6xl font-bold uppercase flame-text">Game Over</h2>
+                      <p className="font-display text-3xl sm:text-4xl mt-4" style={{ color: winner ? TEAM_COLOR[winner] : "#ffe08a", textShadow: "0 0 20px currentColor" }}>
+                        {winner ? `${teamNames[winner]} wins!` : "It's a tie!"}
+                      </p>
+                      <div className="flex justify-center gap-4 sm:gap-8 mt-8">
+                        {[1, 2].map(t => (
+                          <div key={t} className="rounded-2xl px-6 py-4 min-w-[130px]" style={{ background: "rgba(0,0,0,0.35)", border: `2px solid ${TEAM_COLOR[t]}`, boxShadow: winner === t ? `0 0 30px ${TEAM_COLOR[t]}` : "none" }}>
+                            <div className="font-bold text-orange-100">{teamNames[t]}</div>
+                            <div className="font-display text-5xl" style={{ color: TEAM_COLOR[t] }}>{scores[t]}</div>
+                            <div className="text-xs text-orange-200/70 uppercase tracking-widest">pairs</div>
+                          </div>
+                        ))}
+                      </div>
+                      <button onClick={() => startNewGame(true)} className="btn-fire mt-10 text-xl py-3 px-10">Play Again</button>
+                    </div>
+                  );
+                })()}
+              </main>
+
+              {/* RESTART CONFIRM */}
+              {showResetConfirm && (
+                <div className="fixed inset-0 z-50 flex items-center justify-center p-4" style={{ background: "rgba(10,2,3,0.8)", backdropFilter: "blur(4px)" }}>
+                  <div className="panel pop-in max-w-sm w-full p-7 text-center">
+                    <div className="text-5xl mb-2">🧯</div>
+                    <h3 className="font-display text-3xl uppercase flame-text mb-2">Douse the fire?</h3>
+                    <p className="text-orange-50/80 mb-6">Restarting will erase both teams' scores and the board.</p>
+                    <div className="flex gap-3 justify-center">
+                      <button onClick={() => startNewGame(true)} className="btn-fire py-2 px-6 text-lg">Yes, restart</button>
+                      <button onClick={() => setShowResetConfirm(false)} className="btn-ghost py-2 px-6">Cancel</button>
+                    </div>
+                  </div>
+                </div>
+              )}
+            </div>
+          );
+        }
+
+        const root = ReactDOM.createRoot(document.getElementById('root'));
+        root.render(<FahrenheitMatching />);
+    </script>
+</body>
+</html>
